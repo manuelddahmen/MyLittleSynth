@@ -14,7 +14,7 @@ plugins {
 
 def JAVA_VERSION = 25
 group = "one.empty3"
-version = "2026.11.21"
+version = "2026.12.10"
 def versionName = version
 
 
