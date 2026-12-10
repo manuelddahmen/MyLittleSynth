@@ -420,6 +420,51 @@ object GeminiAudioHelper {
         )
     }
 
+    @JvmStatic
+    fun formatHttpError(statusCode: Int, responseBody: String?): String {
+        val body = responseBody?.trim().orEmpty()
+        if (body.isEmpty()) {
+            return "Gemini HTTP $statusCode (empty response)"
+        }
+        try {
+            val root = json.parseToJsonElement(body).jsonObject
+            val errObj = root["error"]?.jsonObject ?: root
+            val message = errObj["message"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
+            val status = errObj["status"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
+            var reason = ""
+            var consumer = ""
+            val details = errObj["details"]?.jsonArray
+            if (details != null) {
+                for (d in details) {
+                    val dObj = d.jsonObject
+                    val r = dObj["reason"]?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
+                    if (r.isNotEmpty()) {
+                        reason = r
+                        consumer = dObj["metadata"]?.jsonObject?.get("consumer")?.jsonPrimitive?.contentOrNull?.trim().orEmpty()
+                        break
+                    }
+                }
+            }
+
+            if (reason == "API_KEY_SERVICE_BLOCKED") {
+                val projInfo = if (consumer.isNotEmpty()) " ($consumer)" else ""
+                return "Gemini HTTP $statusCode (API_KEY_SERVICE_BLOCKED): API key is blocked for generativelanguage.googleapis.com$projInfo. Enable 'Generative Language API' & check API key restrictions in Google Cloud Console, or create a key at https://aistudio.google.com/apikey."
+            }
+            if (reason == "API_KEY_INVALID") {
+                return "Gemini HTTP $statusCode (API_KEY_INVALID): Invalid API key. Create or copy a valid key from https://aistudio.google.com/apikey."
+            }
+
+            val tag = listOf(status, reason).filter { it.isNotEmpty() }.joinToString(" / ")
+            val suffix = if (tag.isNotEmpty()) " ($tag)" else ""
+            if (message.isNotEmpty()) {
+                return "Gemini HTTP $statusCode$suffix: $message"
+            }
+        } catch (_: Exception) {
+        }
+        val oneLine = body.replace(Regex("\\s+"), " ").take(280)
+        return "Gemini HTTP $statusCode: $oneLine"
+    }
+
     private fun extractFirstJsonObject(text: String): String? {
         val start = text.indexOf('{')
         val end = text.lastIndexOf('}')

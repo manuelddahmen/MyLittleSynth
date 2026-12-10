@@ -182,4 +182,35 @@ class GeminiAudioTest {
         assertEquals(60, fallback.estimatedRootMidi)
         assertTrue(fallback.suggestedMarkers.isEmpty())
     }
+
+    @Test
+    fun testFormatHttpError() {
+        val blockedJson = """
+            {
+              "error": {
+                "code": 403,
+                "message": "Requests to this API generativelanguage.googleapis.com method google.ai.generativelanguage.v1beta.GenerativeService.GenerateContent are blocked.",
+                "status": "PERMISSION_DENIED",
+                "details": [
+                  {
+                    "@type": "type.googleapis.com/google.rpc.ErrorInfo",
+                    "reason": "API_KEY_SERVICE_BLOCKED",
+                    "domain": "googleapis.com",
+                    "metadata": {
+                      "consumer": "projects/794713328561"
+                    }
+                  }
+                ]
+              }
+            }
+        """.trimIndent()
+        val msg = GeminiAudioHelper.formatHttpError(403, blockedJson)
+        assertTrue(msg.contains("API_KEY_SERVICE_BLOCKED"))
+        assertTrue(msg.contains("projects/794713328561"))
+        assertTrue(msg.contains("aistudio.google.com/apikey"))
+        assertFalse(msg.contains("\n"))
+
+        val genericMsg = GeminiAudioHelper.formatHttpError(429, """{"error":{"status":"RESOURCE_EXHAUSTED","message":"Quota exceeded"}}""")
+        assertEquals("Gemini HTTP 429 (RESOURCE_EXHAUSTED): Quota exceeded", genericMsg)
+    }
 }

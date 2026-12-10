@@ -112,18 +112,27 @@ public class GeminiAudioPanel extends ScrollPane {
 
         // --- API Key Bar ---
         apiKeyField.setPromptText("Gemini API Key (leave blank to use GEMINI_API_KEY env var)");
-        apiKeyField.setPrefWidth(320);
+        apiKeyField.setPrefWidth(340);
         refreshEnvKeyStatus();
         apiKeyField.textProperty().addListener((o, ov, nv) -> refreshEnvKeyStatus());
 
         progressIndicator.setVisible(false);
-        progressIndicator.setPrefSize(20, 20);
+        progressIndicator.setPrefSize(18, 18);
 
-        HBox apiBar = new HBox(8,
-                new Label("Gemini API Key :"), apiKeyField, apiKeyStatusLabel,
-                new Separator(), progressIndicator, statusLabel
-        );
+        Label apiKeyLabel = new Label("Gemini API Key :");
+        apiKeyLabel.setMinWidth(Region.USE_PREF_SIZE);
+        apiKeyStatusLabel.setMinWidth(Region.USE_PREF_SIZE);
+
+        HBox apiBar = new HBox(8, apiKeyLabel, apiKeyField, apiKeyStatusLabel);
         apiBar.setAlignment(Pos.CENTER_LEFT);
+
+        statusLabel.setWrapText(true);
+        statusLabel.setMaxWidth(Double.MAX_VALUE);
+        statusLabel.setStyle("-fx-font-size: 12px; -fx-text-fill: #24292f;");
+        HBox.setHgrow(statusLabel, Priority.ALWAYS);
+
+        HBox statusBar = new HBox(8, progressIndicator, statusLabel);
+        statusBar.setAlignment(Pos.CENTER_LEFT);
 
         // --- Preview & Integration Bar ---
         SamplerWizardDialog.drawWaveform(waveformCanvas, null, null,
@@ -180,6 +189,7 @@ public class GeminiAudioPanel extends ScrollPane {
 
         root.getChildren().addAll(
                 apiBar,
+                statusBar,
                 modeTabs,
                 waveformCanvas,
                 previewActions

@@ -58,7 +58,7 @@ object GeminiAudioClient {
 
         val response = httpClient.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8))
         if (response.statusCode() !in 200..299) {
-            error("Gemini HTTP ${response.statusCode()}: ${response.body()}")
+            error(GeminiAudioHelper.formatHttpError(response.statusCode(), response.body()))
         }
 
         return GeminiAudioHelper.parseGenerateContentAudioResponse(
@@ -133,7 +133,7 @@ object GeminiAudioClient {
 
         val response = httpClient.send(request, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8))
         if (response.statusCode() !in 200..299) {
-            error("Gemini HTTP ${response.statusCode()}: ${response.body()}")
+            error(GeminiAudioHelper.formatHttpError(response.statusCode(), response.body()))
         }
 
         val text = GeminiAudioHelper.parseGenerateContentTextResponse(response.body())
