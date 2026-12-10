@@ -7,6 +7,7 @@ import java.io.FileNotFoundException;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
+import java.util.concurrent.CopyOnWriteArrayList;
 import javax.sound.sampled.AudioFormat;
 import javax.sound.sampled.AudioInputStream;
 import javax.sound.sampled.AudioSystem;
@@ -15,11 +16,16 @@ import javax.sound.sampled.SourceDataLine;
 import javax.sound.sampled.AudioFileFormat.Type;
 
 public class SoundProductionSystem {
+   public interface PcmTapListener {
+      void onPcmBuffer(byte[] data, int length);
+   }
+
    private ByteArrayInputStream audioInputStreamWave;
    private OutputStream newOutWavFile;
    private boolean ended;
    private volatile boolean recording = false;
    private final ByteArrayOutputStream recordedStream = new ByteArrayOutputStream();
+   private final CopyOnWriteArrayList<PcmTapListener> pcmTapListeners = new CopyOnWriteArrayList<>();
    private File lastSavedWavFile;
    private File outWavFile;
    private AudioFormat af;
@@ -93,6 +99,22 @@ public class SoundProductionSystem {
       return this.recording;
    }
 
+   public void addPcmTapListener(PcmTapListener listener) {
+      if (listener != null && !this.pcmTapListeners.contains(listener)) {
+         this.pcmTapListeners.add(listener);
+      }
+   }
+
+   public void removePcmTapListener(PcmTapListener listener) {
+      if (listener != null) {
+         this.pcmTapListeners.remove(listener);
+      }
+   }
+
+   public boolean isCapturing() {
+      return this.recording || !this.pcmTapListeners.isEmpty();
+   }
+
    public File getLastSavedWavFile() {
       return this.lastSavedWavFile;
    }
@@ -102,22 +124,35 @@ public class SoundProductionSystem {
       return this.write();
    }
 
-   public synchronized void writeWaveBuffer(byte[] data) {
+   public void writeWaveBuffer(byte[] data) {
       if (data == null || data.length == 0) {
          return;
       }
       writeWaveBuffer(data, data.length);
    }
 
-   public synchronized void writeWaveBuffer(byte[] data, int length) {
-      if (!this.recording || data == null || length <= 0) {
+   public void writeWaveBuffer(byte[] data, int length) {
+      if (data == null || length <= 0) {
          return;
       }
       int safeLen = Math.min(length, data.length);
-      this.recordedStream.write(data, 0, safeLen);
-      this.buffLen = this.recordedStream.size();
-      if (this.buffLen >= this.BUFFMAXLENGTH || this.isEnded()) {
-         this.write();
+      if (!this.pcmTapListeners.isEmpty()) {
+         for (PcmTapListener listener : this.pcmTapListeners) {
+            try {
+               listener.onPcmBuffer(data, safeLen);
+            } catch (Exception ignored) {
+            }
+         }
+      }
+      synchronized (this) {
+         if (!this.recording) {
+            return;
+         }
+         this.recordedStream.write(data, 0, safeLen);
+         this.buffLen = this.recordedStream.size();
+         if (this.buffLen >= this.BUFFMAXLENGTH || this.isEnded()) {
+            this.write();
+         }
       }
    }
 

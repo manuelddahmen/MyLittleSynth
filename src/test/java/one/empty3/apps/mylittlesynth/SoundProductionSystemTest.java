@@ -69,4 +69,29 @@ public class SoundProductionSystemTest {
             sps.end();
         }
     }
+
+    @Test
+    public void testPcmTapListenerCapturesWithoutWavRecording() {
+        SoundProductionSystem sps = new SoundProductionSystem(2.0f);
+        try {
+            assertFalse(sps.isRecording());
+            assertFalse(sps.isCapturing());
+
+            final int[] totalBytes = {0};
+            SoundProductionSystem.PcmTapListener listener = (data, length) -> totalBytes[0] += length;
+            sps.addPcmTapListener(listener);
+            assertTrue(sps.isCapturing());
+
+            byte[] pcm = new byte[256 * 4];
+            sps.writeWaveBuffer(pcm, pcm.length);
+            assertEquals(1024, totalBytes[0]);
+
+            sps.removePcmTapListener(listener);
+            assertFalse(sps.isCapturing());
+            sps.writeWaveBuffer(pcm, pcm.length);
+            assertEquals(1024, totalBytes[0]);
+        } finally {
+            sps.end();
+        }
+    }
 }

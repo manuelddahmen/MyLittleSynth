@@ -12,7 +12,7 @@ plugins {
     id("org.jetbrains.kotlin.plugin.serialization") version("2.4.21")
 }
 
-def JAVA_VERSION = 21
+def JAVA_VERSION = 25
 group = "one.empty3"
 version = "2026.11.21"
 def versionName = version
@@ -90,13 +90,13 @@ repositories {
     mavenCentral()
 }
 javafx {
-    version = "19.0.2.1"
+    version = "25.0.5.1"
     modules = ["javafx.controls", "javafx.fxml", "javafx.graphics", "javafx.media", "javafx.base"]
 }
 
 java {
-    sourceCompatibility = JavaVersion.VERSION_21
-    targetCompatibility = JavaVersion.VERSION_21
+    sourceCompatibility = JavaVersion.VERSION_25
+    targetCompatibility = JavaVersion.VERSION_25
     withJavadocJar()
     withSourcesJar()
 }

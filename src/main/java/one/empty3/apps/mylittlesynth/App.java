@@ -2,6 +2,7 @@ package one.empty3.apps.mylittlesynth;
 
 import one.empty3.apps.mylittlesynth.processor.WaveForm;
 import one.empty3.apps.mylittlesynth.rythms.RythmPanel;
+import one.empty3.audio.sampler.ai.GeminiAudioAnalysisResult;
 import one.empty3.audio.sampler.core.AdsrSettings;
 import one.empty3.audio.sampler.core.DesktopAudioOutput;
 import one.empty3.audio.sampler.core.SampleData;
@@ -45,9 +46,14 @@ public class App extends Application {
     private TitledPane synthTitledPane;
     private TitledPane fourierTitledPane;
     private TitledPane midiGridTitledPane;
+    private TitledPane recorderTitledPane;
+    private TitledPane geminiTitledPane;
     private FourierPanel fourierPanel;
     private MidiGridPanel midiGridPanel;
+    private AudioRecorderPanel audioRecorderPanel;
+    private GeminiAudioPanel geminiAudioPanel;
     private Button recordButton;
+    private Button recordE3AudioButton;
     private Canvas waveformCanvas;
     private CheckBox showSpectrumCheck;
     private SampleData lastVisualSample;
@@ -209,6 +215,15 @@ public class App extends Application {
         record.setOnAction((actionEvent) -> {
             this.toggleWavRecording();
         });
+
+        Button recordE3Audio = new Button("Record .e3audio");
+        this.recordE3AudioButton = recordE3Audio;
+        recordE3Audio.setStyle("-fx-background-color: #1f883d; -fx-text-fill: white; -fx-font-weight: bold;");
+        vBox.getChildren().add(recordE3Audio);
+        recordE3Audio.setOnAction((actionEvent) -> {
+            this.toggleE3AudioRecording();
+        });
+
         Button stop = new Button("STOP REPEAT");
         vBox.getChildren().add(stop);
         stop.setOnAction((actionEvent) -> {
@@ -216,6 +231,9 @@ public class App extends Application {
             this.player.setPlayingBuffer(false);
             if (this.getSoundProductionSystem().isRecording()) {
                 this.toggleWavRecording();
+            }
+            if (this.audioRecorderPanel != null && this.audioRecorderPanel.isRecording()) {
+                this.audioRecorderPanel.stopRecording();
             }
         });
 
@@ -298,8 +316,21 @@ public class App extends Application {
         this.midiGridPanel = new MidiGridPanel(this);
         this.midiGridTitledPane = new TitledPane("MIDI Grid & Instruments (AppNew)", this.midiGridPanel);
 
+        this.audioRecorderPanel = new AudioRecorderPanel(this);
+        this.recorderTitledPane = new TitledPane("Audio Recorder (.e3audio)", this.audioRecorderPanel);
+
+        this.geminiAudioPanel = new GeminiAudioPanel(this);
+        this.geminiTitledPane = new TitledPane("AI Audio (Gemini)", this.geminiAudioPanel);
+
         this.accordion = new Accordion();
-        this.accordion.getPanes().addAll(this.synthTitledPane, rythmTitledPane, this.fourierTitledPane, this.midiGridTitledPane);
+        this.accordion.getPanes().addAll(
+                this.synthTitledPane,
+                rythmTitledPane,
+                this.fourierTitledPane,
+                this.midiGridTitledPane,
+                this.recorderTitledPane,
+                this.geminiTitledPane
+        );
         scene.setRoot(this.accordion);
         this.accordion.setExpandedPane(this.synthTitledPane);
 
@@ -325,6 +356,12 @@ public class App extends Application {
         primaryStage.show();
         primaryStage.setOnCloseRequest(event -> {
             App.this.player.setPlaying(false);
+            if (App.this.geminiAudioPanel != null) {
+                App.this.geminiAudioPanel.close();
+            }
+            if (App.this.audioRecorderPanel != null) {
+                App.this.audioRecorderPanel.close();
+            }
             if (App.this.midiGridPanel != null) {
                 App.this.midiGridPanel.close();
             }
@@ -336,6 +373,70 @@ public class App extends Application {
             App.this.getSoundProductionSystem().setEnded(true);
             System.exit(0);
         });
+    }
+
+    public AudioRecorderPanel getAudioRecorderPanel() {
+        return this.audioRecorderPanel;
+    }
+
+    public GeminiAudioPanel getGeminiAudioPanel() {
+        return this.geminiAudioPanel;
+    }
+
+    public void openAudioInGeminiAnalyzer(SampleData sample, String label) {
+        if (sample == null || this.geminiAudioPanel == null) return;
+        this.geminiAudioPanel.setAnalysisInputSample(sample, label);
+        if (this.accordion != null && this.geminiTitledPane != null) {
+            this.accordion.setExpandedPane(this.geminiTitledPane);
+        }
+    }
+
+    public void loadSampleIntoRecorder(SampleData sample, String title, String sourceTag) {
+        if (sample == null || this.audioRecorderPanel == null) return;
+        this.audioRecorderPanel.loadExternalSample(sample, title, sourceTag);
+        if (this.accordion != null && this.recorderTitledPane != null) {
+            this.accordion.setExpandedPane(this.recorderTitledPane);
+        }
+    }
+
+    public void applyGeminiAnalysisToRecorder(GeminiAudioAnalysisResult result) {
+        if (result == null || this.audioRecorderPanel == null) return;
+        this.audioRecorderPanel.applyGeminiAnalysis(result);
+        if (this.accordion != null && this.recorderTitledPane != null) {
+            this.accordion.setExpandedPane(this.recorderTitledPane);
+        }
+    }
+
+    public void toggleE3AudioRecording() {
+        if (this.audioRecorderPanel != null) {
+            this.audioRecorderPanel.toggleSynthE3AudioRecording();
+        }
+    }
+
+    public void updateE3AudioRecordingState(boolean recording, String msg) {
+        if (this.recordE3AudioButton != null) {
+            if (recording) {
+                this.recordE3AudioButton.setText("■ Stop .e3audio");
+                this.recordE3AudioButton.setStyle("-fx-background-color: #82071e; -fx-text-fill: white; -fx-font-weight: bold;");
+            } else {
+                this.recordE3AudioButton.setText("Record .e3audio");
+                this.recordE3AudioButton.setStyle("-fx-background-color: #1f883d; -fx-text-fill: white; -fx-font-weight: bold;");
+            }
+        }
+        if (this.samplerStatusLabel != null && msg != null && !msg.isEmpty()) {
+            this.samplerStatusLabel.setText(msg);
+        }
+        if (this.midiGridPanel != null) {
+            this.midiGridPanel.updateE3AudioRecordingState(recording, msg);
+        }
+    }
+
+    public void openSampleInFourierEngine(SampleData sample, String fileName) {
+        if (sample == null || this.fourierPanel == null) return;
+        this.fourierPanel.setBaseSample(sample, fileName);
+        if (this.accordion != null && this.fourierTitledPane != null) {
+            this.accordion.setExpandedPane(this.fourierTitledPane);
+        }
     }
 
     public void toggleWavRecording() {
